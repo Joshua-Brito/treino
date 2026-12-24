@@ -17,6 +17,7 @@ Acesse e instale no celular: **[https://joshua-brito.github.io/treino/](https://
 ## ✨ Funcionalidades
 
 - **Check-in do dia & resumo semanal:** mini-calendário da semana (Seg–Dom), status visual quando o treino do dia já foi concluído e retomada automática de treinos em andamento.
+- **Preenchimento retroativo:** esqueceu de registrar um dia? Basta tocar em um dia anterior na semana, usar o seletor de data na Home/treino ativo ou registrar direto pelo Calendário no Histórico.
 - **Ciclo flexível ABC (Push / Pull / Legs):** acompanhamento de ciclo sem dia fixo da semana — você faz no seu ritmo até completar **A, B e C**. O app sugere automaticamente o próximo treino e ignora dias de apenas cardio na rotação.
   - **Treino A — PUSH** (Peito, Ombro, Tríceps)
   - **Treino B — PULL** (Costas, Ombro, Bíceps)

@@ -2,6 +2,8 @@ import {
   Activity,
   ChevronLeft,
   ChevronRight,
+  Dumbbell,
+  Plus,
   Trash2,
   TrendingDown,
   TrendingUp,
@@ -17,7 +19,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import type { WorkoutSession } from '../types/workout';
+import type { WorkoutRoutine, WorkoutSession } from '../types/workout';
 import {
   WEEKDAYS_SHORT_MON_FIRST,
   formatFullDatePtBr,
@@ -35,19 +37,30 @@ import {
 } from '../lib/stats';
 
 interface HistoryViewProps {
+  routines: WorkoutRoutine[];
   sessions: WorkoutSession[];
+  onStartRoutine: (routine: WorkoutRoutine, targetDateKey?: string) => void;
+  onStartCardioOnly: (targetDateKey?: string) => void;
   onDeleteSession: (sessionId: string) => void;
 }
 
 type HistoryTab = 'calendar' | 'retrospective';
 
-export function HistoryView({ sessions, onDeleteSession }: HistoryViewProps) {
+export function HistoryView({
+  routines,
+  sessions,
+  onStartRoutine,
+  onStartCardioOnly,
+  onDeleteSession,
+}: HistoryViewProps) {
   const now = new Date();
+  const todayKey = getLocalDateKey(now);
   const [subTab, setSubTab] = useState<HistoryTab>('calendar');
   const [viewYear, setViewYear] = useState(now.getFullYear());
   const [viewMonth, setViewMonth] = useState(now.getMonth());
-  const [selectedDateKey, setSelectedDateKey] = useState(getLocalDateKey(now));
+  const [selectedDateKey, setSelectedDateKey] = useState(todayKey);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [showRetroPicker, setShowRetroPicker] = useState(false);
 
   const [selectedYear, setSelectedYear] = useState(now.getFullYear());
   const [selectedExercise, setSelectedExercise] = useState<string>('');
@@ -297,7 +310,10 @@ export function HistoryView({ sessions, onDeleteSession }: HistoryViewProps) {
                   <button
                     key={cell.dateKey}
                     type="button"
-                    onClick={() => setSelectedDateKey(cell.dateKey!)}
+                    onClick={() => {
+                      setSelectedDateKey(cell.dateKey!);
+                      setShowRetroPicker(false);
+                    }}
                     className={`relative flex h-10 flex-col items-center justify-center rounded-xl text-sm font-semibold tabular-nums transition-colors touch-manipulation ${
                       hasWorkout
                         ? 'bg-emerald-500 text-zinc-950'
@@ -334,6 +350,65 @@ export function HistoryView({ sessions, onDeleteSession }: HistoryViewProps) {
               </div>
             ) : (
               selectedDaySessions.map(renderSessionCard)
+            )}
+
+            {selectedDateKey > todayKey ? (
+              <p className="text-center text-xs text-zinc-500">
+                Data futura — selecione hoje ou um dia anterior para registrar.
+              </p>
+            ) : !showRetroPicker ? (
+              <button
+                type="button"
+                onClick={() => setShowRetroPicker(true)}
+                className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border border-emerald-500/35 bg-emerald-500/10 px-4 text-sm font-semibold text-emerald-300 transition-colors active:bg-emerald-500/20 touch-manipulation"
+              >
+                <Plus className="h-4 w-4" />
+                {selectedDaySessions.length > 0
+                  ? 'Adicionar outro treino neste dia'
+                  : 'Registrar treino neste dia'}
+              </button>
+            ) : (
+              <div className="space-y-2 rounded-2xl border border-emerald-500/35 bg-zinc-900 p-3.5">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-semibold text-zinc-200">
+                    Escolha o treino de {formatShortDatePtBr(selectedDateKey)}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setShowRetroPicker(false)}
+                    className="text-xs font-medium text-zinc-400 active:text-zinc-200 touch-manipulation"
+                  >
+                    Fechar
+                  </button>
+                </div>
+                <div className="space-y-2">
+                  {routines.map((routine) => (
+                    <button
+                      key={routine.id}
+                      type="button"
+                      onClick={() => {
+                        setShowRetroPicker(false);
+                        onStartRoutine(routine, selectedDateKey);
+                      }}
+                      className="flex min-h-12 w-full items-center gap-2.5 rounded-xl border border-zinc-800 bg-zinc-950 px-3 text-left text-sm font-semibold text-zinc-100 active:border-emerald-500/60 touch-manipulation"
+                    >
+                      <Dumbbell className="h-4 w-4 shrink-0 text-emerald-400" />
+                      <span className="truncate">{routine.name}</span>
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowRetroPicker(false);
+                      onStartCardioOnly(selectedDateKey);
+                    }}
+                    className="flex min-h-12 w-full items-center gap-2.5 rounded-xl border border-zinc-800 bg-zinc-950 px-3 text-left text-sm font-semibold text-zinc-100 active:border-emerald-500/60 touch-manipulation"
+                  >
+                    <Activity className="h-4 w-4 shrink-0 text-emerald-400" />
+                    <span>Apenas Cardio</span>
+                  </button>
+                </div>
+              </div>
             )}
           </section>
 

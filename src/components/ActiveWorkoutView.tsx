@@ -1,5 +1,6 @@
 import {
   Activity,
+  Calendar,
   Check,
   Dumbbell,
   Save,
@@ -13,6 +14,11 @@ import type {
   WorkoutRoutine,
   WorkoutSession,
 } from '../types/workout';
+import {
+  clampToTodayOrPast,
+  formatShortDatePtBr,
+  getLocalDateKey,
+} from '../lib/date';
 import { CARDIO_TYPES } from '../lib/seed';
 import {
   detectAutoPR,
@@ -24,8 +30,8 @@ interface ActiveWorkoutViewProps {
   routines: WorkoutRoutine[];
   sessions: WorkoutSession[];
   activeDraft: ActiveWorkoutDraft | null;
-  onStartRoutine: (routine: WorkoutRoutine) => void;
-  onStartCardioOnly: () => void;
+  onStartRoutine: (routine: WorkoutRoutine, targetDateKey?: string) => void;
+  onStartCardioOnly: (targetDateKey?: string) => void;
   onUpdateDraft: (draft: ActiveWorkoutDraft) => void;
   onFinishWorkout: (cardio?: CardioLog) => void;
   onDiscardWorkout: () => void;
@@ -48,15 +54,22 @@ export function ActiveWorkoutView({
   onFinishWorkout,
   onDiscardWorkout,
 }: ActiveWorkoutViewProps) {
+  const todayKey = getLocalDateKey();
+  const [chosenStartDate, setChosenStartDate] = useState<string>(todayKey);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
 
   const recordsByIndex = useMemo(() => {
     if (!activeDraft) return [];
+    const targetDate = clampToTodayOrPast(activeDraft.date, todayKey);
     return activeDraft.exercises.map((ex) =>
-      getExerciseRecord(sessions, { exerciseId: ex.exerciseId, name: ex.name })
+      getExerciseRecord(
+        sessions,
+        { exerciseId: ex.exerciseId, name: ex.name },
+        targetDate
+      )
     );
-  }, [activeDraft, sessions]);
+  }, [activeDraft, sessions, todayKey]);
 
   if (!activeDraft) {
     return (
@@ -73,12 +86,31 @@ export function ActiveWorkoutView({
           </p>
         </header>
 
+        <label className="flex items-center justify-between gap-3 rounded-2xl border border-zinc-800 bg-zinc-900 px-4 py-3">
+          <span className="flex items-center gap-2 text-sm font-medium text-zinc-200">
+            <Calendar className="h-4 w-4 text-emerald-400" />
+            Data do treino
+          </span>
+          <input
+            type="date"
+            max={todayKey}
+            value={chosenStartDate}
+            onChange={(e) => {
+              if (e.target.value) {
+                setChosenStartDate(clampToTodayOrPast(e.target.value, todayKey));
+              }
+            }}
+            aria-label="Data do treino"
+            className="rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-1.5 text-sm font-semibold tabular-nums text-zinc-50 focus:border-emerald-500 focus:outline-none"
+          />
+        </label>
+
         <div className="space-y-2.5">
           {routines.map((routine) => (
             <button
               key={routine.id}
               type="button"
-              onClick={() => onStartRoutine(routine)}
+              onClick={() => onStartRoutine(routine, chosenStartDate)}
               className="flex min-h-16 w-full items-center justify-between gap-3 rounded-2xl border border-zinc-800 bg-zinc-900 p-4 text-left transition-colors active:border-emerald-500/60 active:bg-zinc-800 touch-manipulation"
             >
               <div className="flex min-w-0 items-center gap-3">
@@ -103,7 +135,7 @@ export function ActiveWorkoutView({
 
           <button
             type="button"
-            onClick={onStartCardioOnly}
+            onClick={() => onStartCardioOnly(chosenStartDate)}
             className="flex min-h-16 w-full items-center justify-between gap-3 rounded-2xl border border-zinc-800 bg-zinc-900 p-4 text-left transition-colors active:border-emerald-500/60 active:bg-zinc-800 touch-manipulation"
           >
             <div className="flex min-w-0 items-center gap-3">
@@ -132,6 +164,30 @@ export function ActiveWorkoutView({
   const totalExercises = activeDraft.exercises.length;
   const progressPct =
     totalExercises > 0 ? Math.round((completedCount / totalExercises) * 100) : 0;
+  const draftDateKey = clampToTodayOrPast(activeDraft.date, todayKey);
+  const isRetroactive = draftDateKey !== todayKey;
+
+  const handleChangeDraftDate = (rawDate: string) => {
+    if (!rawDate) return;
+    const nextDate = clampToTodayOrPast(rawDate, todayKey);
+    const nextExercises = activeDraft.exercises.map((ex) => {
+      if (ex.prManualOverride) return ex;
+      const record = getExerciseRecord(
+        sessions,
+        { exerciseId: ex.exerciseId, name: ex.name },
+        nextDate
+      );
+      return {
+        ...ex,
+        isPR: detectAutoPR(record, ex.weight, ex.reps),
+      };
+    });
+    onUpdateDraft({
+      ...activeDraft,
+      date: nextDate,
+      exercises: nextExercises,
+    });
+  };
 
   const updateExerciseAt = (
     index: number,
@@ -263,6 +319,31 @@ export function ActiveWorkoutView({
               </button>
             </div>
           )}
+        </div>
+
+        <div className="mt-2 flex items-center justify-between gap-2">
+          <label
+            className={`relative inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold tabular-nums transition-colors touch-manipulation ${
+              isRetroactive
+                ? 'border-amber-500/40 bg-amber-500/15 text-amber-200'
+                : 'border-zinc-800 bg-zinc-900 text-zinc-300'
+            }`}
+          >
+            <Calendar className="h-3.5 w-3.5" />
+            <span>
+              {isRetroactive
+                ? `Retroativo • ${formatShortDatePtBr(draftDateKey)}`
+                : `Hoje (${formatShortDatePtBr(draftDateKey)})`}
+            </span>
+            <input
+              type="date"
+              max={todayKey}
+              value={draftDateKey}
+              onChange={(e) => handleChangeDraftDate(e.target.value)}
+              aria-label="Alterar data do treino"
+              className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+            />
+          </label>
         </div>
 
         {!activeDraft.isCardioOnly && totalExercises > 0 && (
@@ -579,7 +660,9 @@ export function ActiveWorkoutView({
             className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-500 px-5 text-base font-bold text-zinc-950 shadow-xl shadow-black/60 transition-colors active:bg-emerald-400 touch-manipulation"
           >
             <Save className="h-5 w-5" />
-            Finalizar e Salvar Treino
+            {isRetroactive
+              ? `Salvar Treino (${formatShortDatePtBr(draftDateKey)})`
+              : 'Finalizar e Salvar Treino'}
           </button>
         </div>
       </div>

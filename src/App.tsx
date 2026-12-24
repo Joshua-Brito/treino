@@ -8,7 +8,11 @@ import type {
   WorkoutRoutine,
   WorkoutSession,
 } from './types/workout';
-import { getLocalDateKey } from './lib/date';
+import {
+  clampToTodayOrPast,
+  formatShortDatePtBr,
+  getLocalDateKey,
+} from './lib/date';
 import { createId } from './lib/id';
 import { createSeedRoutines } from './lib/seed';
 import { detectAutoPR, getExerciseRecord } from './lib/stats';
@@ -91,12 +95,14 @@ export function App() {
   );
 
   const handleStartRoutine = useCallback(
-    (routine: WorkoutRoutine) => {
+    (routine: WorkoutRoutine, targetDateKey?: string) => {
+      const date = clampToTodayOrPast(targetDateKey ?? getLocalDateKey());
       const exercises: CompletedExercise[] = routine.exercises.map((ex) => {
-        const record = getExerciseRecord(sessions, {
-          exerciseId: ex.id,
-          name: ex.name,
-        });
+        const record = getExerciseRecord(
+          sessions,
+          { exerciseId: ex.id, name: ex.name },
+          date
+        );
         return {
           exerciseId: ex.id,
           name: ex.name,
@@ -112,7 +118,7 @@ export function App() {
       });
 
       const draft: ActiveWorkoutDraft = {
-        date: getLocalDateKey(),
+        date,
         routineId: routine.id,
         routineName: routine.name,
         isCardioOnly: false,
@@ -134,38 +140,46 @@ export function App() {
     [sessions, handleUpdateDraft]
   );
 
-  const handleStartCardioOnly = useCallback(() => {
-    const draft: ActiveWorkoutDraft = {
-      date: getLocalDateKey(),
-      routineName: 'Cardio Avulso',
-      isCardioOnly: true,
-      exercises: [],
-      cardioEnabled: true,
-      cardio: {
-        type: 'Esteira',
-        customType: '',
-        durationMinutes: '',
-        distanceKm: '',
-        notes: '',
-      },
-      startedAt: new Date().toISOString(),
-    };
+  const handleStartCardioOnly = useCallback(
+    (targetDateKey?: string) => {
+      const date = clampToTodayOrPast(targetDateKey ?? getLocalDateKey());
+      const draft: ActiveWorkoutDraft = {
+        date,
+        routineName: 'Cardio Avulso',
+        isCardioOnly: true,
+        exercises: [],
+        cardioEnabled: true,
+        cardio: {
+          type: 'Esteira',
+          customType: '',
+          durationMinutes: '',
+          distanceKm: '',
+          notes: '',
+        },
+        startedAt: new Date().toISOString(),
+      };
 
-    handleUpdateDraft(draft);
-    setActiveTab('workout');
-  }, [handleUpdateDraft]);
+      handleUpdateDraft(draft);
+      setActiveTab('workout');
+    },
+    [handleUpdateDraft]
+  );
 
   const handleFinishWorkout = useCallback(
     (cardio?: CardioLog) => {
       if (!activeDraft) return;
 
+      const todayKey = getLocalDateKey();
+      const sessionDate = clampToTodayOrPast(activeDraft.date, todayKey);
+
       const finalizedExercises: CompletedExercise[] = activeDraft.exercises
         .filter((ex) => ex.completed)
         .map((ex) => {
-          const record = getExerciseRecord(sessions, {
-            exerciseId: ex.exerciseId,
-            name: ex.name,
-          });
+          const record = getExerciseRecord(
+            sessions,
+            { exerciseId: ex.exerciseId, name: ex.name },
+            sessionDate
+          );
           const isPR = ex.prManualOverride
             ? ex.isPR
             : detectAutoPR(record, ex.weight, ex.reps);
@@ -190,7 +204,7 @@ export function App() {
 
       const session: WorkoutSession = {
         id: createId('session'),
-        date: getLocalDateKey(),
+        date: sessionDate,
         routineId: activeDraft.routineId,
         routineName,
         exercises: finalizedExercises,
@@ -209,10 +223,16 @@ export function App() {
         showToast('Treino finalizado, mas houve erro ao gravar.');
       } else {
         const prCount = finalizedExercises.filter((ex) => ex.isPR).length;
+        const baseMsg =
+          sessionDate === todayKey
+            ? 'Treino salvo!'
+            : `Treino de ${formatShortDatePtBr(sessionDate)} salvo!`;
         showToast(
           prCount > 0
-            ? `Treino salvo! 🏆 ${prCount} ${prCount === 1 ? 'PR batido' : 'PRs batidos'}`
-            : 'Treino salvo com sucesso!'
+            ? `${baseMsg} 🏆 ${prCount} ${prCount === 1 ? 'PR batido' : 'PRs batidos'}`
+            : baseMsg === 'Treino salvo!'
+              ? 'Treino salvo com sucesso!'
+              : baseMsg
         );
       }
     },
@@ -304,7 +324,10 @@ export function App() {
 
         {activeTab === 'history' && (
           <HistoryView
+            routines={routines}
             sessions={sessions}
+            onStartRoutine={handleStartRoutine}
+            onStartCardioOnly={handleStartCardioOnly}
             onDeleteSession={handleDeleteSession}
           />
         )}

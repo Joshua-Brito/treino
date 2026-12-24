@@ -37,6 +37,19 @@ export function getLocalDateKey(date: Date = new Date()): string {
 }
 
 /**
+ * Validates YYYY-MM-DD and clamps future/invalid dates to todayKey (local).
+ */
+export function clampToTodayOrPast(
+  dateKey: string,
+  todayKey: string = getLocalDateKey()
+): string {
+  const parsed = parseLocalDateKey(dateKey);
+  if (Number.isNaN(parsed.getTime())) return todayKey;
+  const normalized = getLocalDateKey(parsed);
+  return normalized > todayKey ? todayKey : normalized;
+}
+
+/**
  * Parses YYYY-MM-DD into a local Date at midnight.
  */
 export function parseLocalDateKey(key: string): Date {

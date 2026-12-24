@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { getLocalDateKey, parseLocalDateKey } from '../date';
+import {
+  clampToTodayOrPast,
+  getLocalDateKey,
+  parseLocalDateKey,
+} from '../date';
 import {
   detectAutoPR,
   getAnnualStats,
@@ -315,5 +319,92 @@ describe('official ABC routines and flexible cycle tracker', () => {
     expect(statusABC.completedCycles).toBe(1);
     expect(statusABC.completedRoutineIds).toEqual([]);
     expect(statusABC.nextRoutineId).toBe('abc_legs');
+  });
+});
+
+describe('retroactive workout logging', () => {
+  it('clamps future and invalid date keys to todayKey while preserving valid past/today dates', () => {
+    expect(clampToTodayOrPast('2026-12-20', '2026-12-24')).toBe('2026-12-20');
+    expect(clampToTodayOrPast('2026-12-24', '2026-12-24')).toBe('2026-12-24');
+    expect(clampToTodayOrPast('2026-12-28', '2026-12-24')).toBe('2026-12-24');
+    expect(clampToTodayOrPast('invalid-date', '2026-12-24')).toBe('2026-12-24');
+  });
+
+  it('ignores sessions after upToDateKey when computing historical exercise records and PRs', () => {
+    const recMarch = getExerciseRecord(
+      sampleSessions,
+      { name: 'Agachamento Livre' },
+      '2026-03-15'
+    );
+    expect(recMarch.hasHistory).toBe(true);
+    expect(recMarch.maxWeight).toBe(60);
+    expect(recMarch.bestRepsAtMaxWeight).toBe(12);
+
+    // Logging 70kg on 2026-04-01 should be a PR relative to history up to April even though June has 80kg
+    expect(detectAutoPR(recMarch, 70, 10)).toBe(true);
+
+    const recJanStart = getExerciseRecord(
+      sampleSessions,
+      { name: 'Agachamento Livre' },
+      '2026-01-05'
+    );
+    expect(recJanStart.hasHistory).toBe(false);
+  });
+
+  it('integrates retroactively logged sessions chronologically in evolution and ABC cycle', () => {
+    const abc = createSeedRoutines();
+    const withRetro: WorkoutSession[] = [
+      {
+        id: 's_today_c',
+        date: '2026-12-24',
+        routineId: 'abc_legs',
+        routineName: 'Treino C — LEGS',
+        exercises: [
+          {
+            exerciseId: 'legs_quad_2',
+            name: 'Agachamento',
+            completed: true,
+            weight: 90,
+            reps: 10,
+            isPR: false,
+          },
+        ],
+        completedAt: '2026-12-24T10:00:00.000Z',
+      },
+      // Added retroactively AFTER s_today_c, but dated earlier
+      {
+        id: 's_retro_a',
+        date: '2026-12-21',
+        routineId: 'abc_push',
+        routineName: 'Treino A — PUSH',
+        exercises: [],
+        completedAt: '2026-12-24T12:00:00.000Z',
+      },
+      {
+        id: 's_retro_legs_early',
+        date: '2026-12-20',
+        routineId: 'abc_legs',
+        routineName: 'Treino C — LEGS',
+        exercises: [
+          {
+            exerciseId: 'legs_quad_2',
+            name: 'Agachamento',
+            completed: true,
+            weight: 70,
+            reps: 10,
+            isPR: false,
+          },
+        ],
+        completedAt: '2026-12-24T12:05:00.000Z',
+      },
+    ];
+
+    const evo = getExerciseEvolution(withRetro, 'Agachamento', 2026);
+    expect(evo.points.map((p) => p.weight)).toEqual([70, 90]);
+    expect(evo.weightDelta).toBe(20);
+
+    const cycle = getRoutineCycleStatus(abc, withRetro);
+    expect(cycle.completedRoutineIds).toEqual(['abc_legs', 'abc_push']);
+    expect(cycle.nextRoutineId).toBe('abc_pull');
   });
 });

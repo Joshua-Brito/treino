@@ -38,9 +38,12 @@ function compareSessionsChronological(a: WorkoutSession, b: WorkoutSession): num
 
 export function getExerciseRecord(
   sessions: WorkoutSession[],
-  exercise: { exerciseId?: string; name: string }
+  exercise: { exerciseId?: string; name: string },
+  upToDateKey?: string
 ): ExerciseRecord {
-  const sorted = [...sessions].sort(compareSessionsChronological);
+  const sorted = [...sessions]
+    .filter((s) => (upToDateKey ? s.date <= upToDateKey : true))
+    .sort(compareSessionsChronological);
 
   let maxWeight = 0;
   let bestRepsAtMaxWeight = 0;

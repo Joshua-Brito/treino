@@ -1,5 +1,6 @@
 import {
   Activity,
+  Calendar,
   Check,
   CheckCircle2,
   ChevronRight,
@@ -18,7 +19,9 @@ import type {
   WorkoutSession,
 } from '../types/workout';
 import {
+  clampToTodayOrPast,
   formatFullDatePtBr,
+  formatShortDatePtBr,
   getCurrentWeekDays,
   getLocalDateKey,
 } from '../lib/date';
@@ -29,8 +32,8 @@ interface HomeViewProps {
   routines: WorkoutRoutine[];
   sessions: WorkoutSession[];
   activeDraft: ActiveWorkoutDraft | null;
-  onStartRoutine: (routine: WorkoutRoutine) => void;
-  onStartCardioOnly: () => void;
+  onStartRoutine: (routine: WorkoutRoutine, targetDateKey?: string) => void;
+  onStartCardioOnly: (targetDateKey?: string) => void;
   onContinueWorkout: () => void;
   onOpenBackup: () => void;
   onGoToRoutines: () => void;
@@ -55,6 +58,8 @@ export function HomeView({
   onGoToRoutines,
 }: HomeViewProps) {
   const todayKey = getLocalDateKey();
+  const [selectedDateKey, setSelectedDateKey] = useState<string>(todayKey);
+  const isRetroactive = selectedDateKey !== todayKey;
   const cycleStatus = useMemo(
     () => getRoutineCycleStatus(routines, sessions),
     [routines, sessions]
@@ -107,15 +112,16 @@ export function HomeView({
     : 0;
 
   const handlePrimaryStart = () => {
+    const targetDate = clampToTodayOrPast(selectedDateKey, todayKey);
     if (effectiveSelectedId === CARDIO_ONLY_OPTION) {
-      onStartCardioOnly();
+      onStartCardioOnly(targetDate);
       return;
     }
     const chosen = routines.find((r) => r.id === effectiveSelectedId);
     if (chosen) {
-      onStartRoutine(chosen);
+      onStartRoutine(chosen, targetDate);
     } else {
-      onStartCardioOnly();
+      onStartCardioOnly(targetDate);
     }
   };
 
@@ -157,14 +163,31 @@ export function HomeView({
         <div className="grid grid-cols-7 gap-1.5">
           {weekDays.map((day) => {
             const trained = sessionDates.has(day.dateKey);
+            const isFuture = day.dateKey > todayKey;
+            const isSelectedDate = selectedDateKey === day.dateKey;
             return (
-              <div
+              <button
                 key={day.dateKey}
-                className="flex flex-col items-center gap-1.5"
+                type="button"
+                disabled={isFuture}
+                onClick={() => setSelectedDateKey(day.dateKey)}
+                aria-label={
+                  isFuture
+                    ? `${day.weekdayShort} ${day.dayNumber} (data futura)`
+                    : `Selecionar ${formatFullDatePtBr(day.dateKey)}`
+                }
+                aria-pressed={isSelectedDate}
+                className={`flex flex-col items-center gap-1.5 rounded-xl py-1 transition-colors touch-manipulation ${
+                  isFuture ? 'cursor-default opacity-50' : 'active:bg-zinc-800/70'
+                }`}
               >
                 <span
                   className={`text-[11px] font-medium ${
-                    day.isToday ? 'text-emerald-400' : 'text-zinc-500'
+                    isSelectedDate && !day.isToday
+                      ? 'text-amber-300'
+                      : day.isToday
+                        ? 'text-emerald-400'
+                        : 'text-zinc-500'
                   }`}
                 >
                   {day.weekdayShort}
@@ -176,13 +199,39 @@ export function HomeView({
                       : day.isToday
                         ? 'border-2 border-emerald-500/80 bg-zinc-950 text-zinc-100'
                         : 'border border-zinc-800 bg-zinc-950/60 text-zinc-400'
+                  } ${
+                    isSelectedDate && !day.isToday
+                      ? 'ring-2 ring-amber-400 ring-offset-2 ring-offset-zinc-900'
+                      : ''
                   }`}
                 >
                   {day.dayNumber}
                 </div>
-              </div>
+              </button>
             );
           })}
+        </div>
+
+        <div className="mt-3 flex items-center justify-between border-t border-zinc-800/80 pt-2.5 text-xs">
+          <span className="text-zinc-500">
+            Esqueceu de registrar? Toque em um dia anterior.
+          </span>
+          <label className="relative inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-700/80 bg-zinc-950 px-2.5 py-1.5 font-medium text-zinc-200 active:bg-zinc-800 touch-manipulation">
+            <Calendar className="h-3.5 w-3.5 text-emerald-400" />
+            <span>Outro dia</span>
+            <input
+              type="date"
+              max={todayKey}
+              value={selectedDateKey}
+              onChange={(e) => {
+                if (e.target.value) {
+                  setSelectedDateKey(clampToTodayOrPast(e.target.value, todayKey));
+                }
+              }}
+              aria-label="Escolher outra data anterior"
+              className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+            />
+          </label>
         </div>
       </section>
 
@@ -250,9 +299,31 @@ export function HomeView({
 
       {/* Routine Selection + Cycle Progress + Check-in Action */}
       <section className="space-y-3">
+        {isRetroactive && (
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2.5">
+            <div className="flex min-w-0 items-center gap-2 text-xs text-amber-200">
+              <Calendar className="h-4 w-4 shrink-0 text-amber-400" />
+              <span className="truncate font-medium">
+                Retroativo: <strong className="text-amber-100">{formatFullDatePtBr(selectedDateKey)}</strong>
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSelectedDateKey(todayKey)}
+              className="shrink-0 rounded-lg border border-amber-500/40 bg-zinc-950/60 px-2.5 py-1 text-[11px] font-semibold text-amber-200 active:bg-zinc-900 touch-manipulation"
+            >
+              Voltar p/ hoje
+            </button>
+          </div>
+        )}
+
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-400">
-            {todaySessions.length > 0 ? 'Registrar outro treino' : 'Escolha a ficha de hoje'}
+            {isRetroactive
+              ? `Ficha do dia ${formatShortDatePtBr(selectedDateKey)}`
+              : todaySessions.length > 0
+                ? 'Registrar outro treino'
+                : 'Escolha a ficha de hoje'}
           </h2>
           <button
             type="button"
@@ -419,7 +490,9 @@ export function HomeView({
           className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-500 px-5 text-base font-bold text-zinc-950 shadow-lg shadow-emerald-950/50 transition-colors active:bg-emerald-400 touch-manipulation"
         >
           <Play className="h-5 w-5 fill-current" />
-          Fazer Check-in / Iniciar Treino
+          {isRetroactive
+            ? `Registrar Treino (${formatShortDatePtBr(selectedDateKey)})`
+            : 'Fazer Check-in / Iniciar Treino'}
         </button>
       </section>
     </div>
