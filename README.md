@@ -1,4 +1,4 @@
-# Treino — App Pessoal de Treinos (PWA)
+# Treino
 
 Aplicativo web progressivo (PWA) minimalista, rápido e **mobile-first** para acompanhamento pessoal de treinos de musculação (modelo **ABC Push / Pull / Legs**) e cardio.
 
@@ -8,7 +8,9 @@ Aplicativo web progressivo (PWA) minimalista, rápido e **mobile-first** para ac
 
 ## 🔗 Link do App (GitHub Pages)
 
-Acesse e instale no celular: **[https://joshua-brito.github.io/workout-tracker/](https://joshua-brito.github.io/workout-tracker/)**
+Acesse e instale no celular: **[https://joshua-brito.github.io/treino/](https://joshua-brito.github.io/treino/)**
+
+> 🔒 **Privacidade & Demonstração Isolada:** o app funciona 100% localmente no navegador de cada pessoa (`localStorage`), sem banco de dados compartilhado. Quem acessa o link vê e usa apenas uma **instância/demonstração isolada no próprio dispositivo** — nenhuma alteração feita por visitantes afeta os treinos, PRs ou backups pessoais do dono do app.
 
 ---
 
@@ -42,7 +44,7 @@ Acesse e instale no celular: **[https://joshua-brito.github.io/workout-tracker/]
 
 ## 📱 Como instalar no celular (PWA)
 
-1. Abra **[https://joshua-brito.github.io/workout-tracker/](https://joshua-brito.github.io/workout-tracker/)** no celular.
+1. Abra **[https://joshua-brito.github.io/treino/](https://joshua-brito.github.io/treino/)** no celular.
 2. **Android (Chrome):** toque no menu `⋮` → **Adicionar à tela inicial** / **Instalar app**.
 3. **iPhone (Safari):** toque em **Compartilhar** → **Adicionar à Tela de Início**.
 

@@ -310,7 +310,6 @@ export function HomeView({
           {routines.map((routine) => {
             const isSelected = effectiveSelectedId === routine.id;
             const isDoneInCycle = completedInCycleSet.has(routine.id);
-            const isNext = cycleStatus.nextRoutineId === routine.id;
             const groups = getRoutineMuscleGroups(routine);
             return (
               <button
@@ -342,11 +341,6 @@ export function HomeView({
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <p className="truncate font-semibold">{routine.name}</p>
-                      {isNext && (
-                        <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-300">
-                          Próximo
-                        </span>
-                      )}
                       {isDoneInCycle && (
                         <span className="rounded-full border border-zinc-700 bg-zinc-900 px-2 py-0.5 text-[10px] font-medium text-zinc-300">
                           Feito no ciclo
