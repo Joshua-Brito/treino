@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#09090b"/>
+  <rect x="24" y="24" width="464" height="464" rx="92" fill="none" stroke="#27272a" stroke-width="8"/>
+  <g fill="#22c55e">
+    <!-- Left outer plate -->
+    <rect x="88" y="192" width="38" height="128" rx="14"/>
+    <!-- Left inner plate -->
+    <rect x="136" y="152" width="46" height="208" rx="16"/>
+    <!-- Bar -->
+    <rect x="182" y="236" width="148" height="40" rx="10"/>
+    <!-- Right inner plate -->
+    <rect x="330" y="152" width="46" height="208" rx="16"/>
+    <!-- Right outer plate -->
+    <rect x="386" y="192" width="38" height="128" rx="14"/>
+  </g>
+</svg>
